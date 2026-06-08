@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Response } from 'express';
 import type { TerminalResponse } from '../types.js';
 import { FileSystemService } from '../services/files/FileSystemService.js';
+import { env } from '../config/env.js';
 
 const blockedTokens = /[;&|`$<>]/;
 
@@ -10,13 +11,13 @@ export class TerminalService {
   constructor(private readonly fileSystem: FileSystemService) {}
 
   async run(rawCommand: string, rawCwd: string): Promise<TerminalResponse> {
-    const cwd = this.fileSystem.resolveSafe(rawCwd || '/Users/daniillukashin/OllamaTest');
+    const cwd = this.fileSystem.resolveSafe(rawCwd || env.projectRoot);
     const parts = this.tokenize(rawCommand);
     const [command, ...args] = parts;
     if (!command) throw new Error('Введите команду');
 
     if (command === 'cd') {
-      const next = this.fileSystem.resolveSafe(path.resolve(cwd, args[0] ?? '/Users/daniillukashin/OllamaTest'));
+      const next = this.fileSystem.resolveSafe(path.resolve(cwd, args[0] ?? env.projectRoot));
       await this.fileSystem.ensureReadable(next);
       return { cwd: next, stdout: next, stderr: '', code: 0 };
     }
@@ -25,12 +26,12 @@ export class TerminalService {
   }
 
   async stream(rawCommand: string, rawCwd: string, res: Response): Promise<void> {
-    const cwd = this.fileSystem.resolveSafe(rawCwd || '/Users/daniillukashin/OllamaTest');
+    const cwd = this.fileSystem.resolveSafe(rawCwd || env.projectRoot);
     const parts = this.tokenize(rawCommand);
     const [command, ...args] = parts;
     if (!command) throw new Error('Введите команду');
     if (command === 'cd') {
-      const next = this.fileSystem.resolveSafe(path.resolve(cwd, args[0] ?? '/Users/daniillukashin/OllamaTest'));
+      const next = this.fileSystem.resolveSafe(path.resolve(cwd, args[0] ?? env.projectRoot));
       await this.fileSystem.ensureReadable(next);
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',

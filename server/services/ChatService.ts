@@ -1,21 +1,31 @@
 import type { ChatRequestBody, GenerateRequestBody } from '../types.js';
-import { OllamaService } from './ollama/OllamaService.js';
 import { DocumentService } from './documents/DocumentService.js';
+import { LocalModelService } from './local/LocalModelService.js';
+import { LocalRuntimeService } from './local/LocalRuntimeService.js';
+import { OllamaService } from './ollama/OllamaService.js';
 
 type StatusCallback = (message: string) => void;
 
 export class ChatService {
   constructor(
     private readonly ollama: OllamaService,
-    private readonly documents: DocumentService
+    private readonly documents: DocumentService,
+    private readonly localModels = new LocalModelService(),
+    private readonly localRuntime = new LocalRuntimeService()
   ) {}
 
   async streamChat(body: ChatRequestBody, onChunk: (content: string) => void, onStatus: StatusCallback, signal: AbortSignal): Promise<void> {
     const messages = await this.prepareMessages(body, onStatus);
-    console.info(
-      `[chat] model=${body.model} messages=${messages.length} attachments=${(body.attachmentIds ?? []).length} ollama=${body.ollamaUrl ?? 'default'}`
-    );
-    await this.ollama.streamChat({ ...body, messages }, onChunk, signal);
+    const modelRef = this.parseModelRef(body.model);
+    console.info(`[chat] runtime=${modelRef.runtime} model=${modelRef.name} messages=${messages.length} attachments=${(body.attachmentIds ?? []).length}`);
+
+    if (modelRef.runtime === 'local') {
+      const localModel = await this.localModels.get(modelRef.name);
+      await this.localRuntime.streamChat(localModel, { ...body, model: localModel.id, messages }, onChunk, signal);
+      return;
+    }
+
+    await this.ollama.streamChat({ ...body, model: modelRef.name, messages }, onChunk, signal);
   }
 
   streamGenerate(body: GenerateRequestBody, onChunk: (content: string) => void, signal: AbortSignal): Promise<void> {
@@ -25,13 +35,13 @@ export class ChatService {
   private async prepareMessages(body: ChatRequestBody, onStatus: StatusCallback) {
     const messages = this.sanitizeMessages(body.messages);
     if (!body.model?.trim()) {
-      throw new Error('Не выбрана модель Ollama.');
+      throw new Error('Модель не выбрана.');
     }
     if (messages.length === 0) {
-      throw new Error('Пустой запрос к Ollama: не найдено сообщений для отправки.');
+      throw new Error('Пустой запрос: нет сообщений для отправки.');
     }
     if (!messages.some((message) => message.role === 'user')) {
-      throw new Error('Пустой запрос к Ollama: не найдено сообщения пользователя.');
+      throw new Error('Пустой запрос: нет сообщения пользователя.');
     }
 
     await this.ensureModelExists(body.model, body.ollamaUrl);
@@ -46,7 +56,7 @@ export class ChatService {
     const images = await this.documents.loadImages(attachmentIds);
 
     if (records.length === 0 && images.length === 0) {
-      onStatus('Документы не найдены в кэше');
+      onStatus('Документы не найдены в кеше');
       return messages;
     }
 
@@ -108,12 +118,24 @@ export class ChatService {
   }
 
   private async ensureModelExists(model: string, ollamaUrl?: string): Promise<void> {
+    const modelRef = this.parseModelRef(model);
+    if (modelRef.runtime === 'local') {
+      await this.localModels.get(modelRef.name);
+      return;
+    }
+
     const tags = await this.ollama.tags(ollamaUrl);
-    const target = model.trim();
+    const target = modelRef.name;
     const found = tags.models.some((item) => item.name === target || item.model === target || item.name.startsWith(`${target}:`));
     if (!found) {
       throw new Error(`Модель "${target}" не найдена в Ollama. Обновите список моделей или выберите другую.`);
     }
+  }
+
+  private parseModelRef(model: string): { runtime: 'ollama' | 'local'; name: string } {
+    if (model.startsWith('local:')) return { runtime: 'local', name: model.slice('local:'.length) };
+    if (model.startsWith('ollama:')) return { runtime: 'ollama', name: model.slice('ollama:'.length) };
+    return { runtime: 'ollama', name: model.trim() };
   }
 
   private isImageKind(kind: string): kind is 'png' | 'jpg' | 'webp' {

@@ -46,9 +46,9 @@ export function AgentChatPanel(): React.ReactElement {
 
   const activeConversation = conversations.find((conversation) => conversation.id === activeConversationId) ?? conversations[0];
 
-  const installed = useQuery({
-    queryKey: ['agent-models', settings.ollamaUrl],
-    queryFn: () => modelApi.installed(settings.ollamaUrl)
+  const availableModels = useQuery({
+    queryKey: ['agent-available-models', settings.ollamaUrl],
+    queryFn: () => modelApi.available(settings.ollamaUrl)
   });
   const health = useQuery({
     queryKey: ['agent-health', settings.ollamaUrl],
@@ -56,7 +56,7 @@ export function AgentChatPanel(): React.ReactElement {
     refetchInterval: 7000
   });
 
-  const modelOptions = useMemo(() => installed.data?.map((item) => ({ value: item.name, label: item.name })) ?? [], [installed.data]);
+  const modelOptions = useMemo(() => availableModels.data?.map((item) => ({ value: item.id, label: item.label })) ?? [], [availableModels.data]);
   const selectedModel = model || settings.startupModel || modelOptions[0]?.value;
 
   const appendTerminalOutput = (stream: 'stdout' | 'stderr', chunk: string) => {
@@ -366,7 +366,7 @@ export function AgentChatPanel(): React.ReactElement {
       <div className="agent-chat-header">
         <div>
           <Typography.Text strong>Агент</Typography.Text>
-          <div className="status-chip">{health.data?.running ? 'Подключено к Ollama' : 'Ollama не запущена'}</div>
+          <div className="status-chip">{health.data?.running ? 'Подключено к Ollama' : 'Локальный режим доступен'}</div>
         </div>
         <Space>
           <Select value={selectedModel} placeholder="Модель" options={modelOptions} onChange={setModel} />

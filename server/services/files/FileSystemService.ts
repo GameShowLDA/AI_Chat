@@ -1,11 +1,14 @@
 import { constants } from 'node:fs';
 import type { Stats } from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import type { FileSearchResult, FileTreeNode, TextSearchResult } from '../../types.js';
+import { env } from '../../config/env.js';
 
-const allowedRoots = ['/Users/daniillukashin', '/Users/daniillukashin/OllamaTest'].map((root) => path.resolve(root));
+const projectRoot = path.resolve(env.projectRoot);
+const allowedRoots = Array.from(new Set([projectRoot, os.homedir()].map((root) => path.resolve(root))));
 const ignoredDirectories = new Set(['node_modules', '.git', 'dist', '.next', 'build', '.turbo', '.cache']);
 const maxReadFileBytes = 2 * 1024 * 1024;
 const maxTreeDepth = 4;
@@ -17,7 +20,7 @@ export class FileSystemService {
   }
 
   resolveSafe(inputPath: string): string {
-    const resolved = path.resolve(inputPath || allowedRoots[1]);
+    const resolved = path.resolve(inputPath || projectRoot);
     const allowed = allowedRoots.some((root) => resolved === root || resolved.startsWith(`${root}${path.sep}`));
     if (!allowed) {
       throw new Error('Доступ к этому пути запрещён');
@@ -111,7 +114,15 @@ export class FileSystemService {
 
   async openInFinder(targetPath: string): Promise<void> {
     const safePath = this.resolveSafe(targetPath);
-    await this.spawnFixed('open', ['-R', safePath]);
+    if (process.platform === 'darwin') {
+      await this.spawnFixed('open', ['-R', safePath]);
+      return;
+    }
+    if (process.platform === 'win32') {
+      await this.spawnFixed('explorer.exe', ['/select,', safePath]);
+      return;
+    }
+    await this.spawnFixed('xdg-open', [path.dirname(safePath)]);
   }
 
   async projectSummary(rootPath: string): Promise<{ root: string; files: string[]; packageJson?: string }> {

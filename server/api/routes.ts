@@ -59,6 +59,15 @@ router.get('/models/installed', async (req, res, next) => {
   }
 });
 
+router.get('/models/available', async (req, res, next) => {
+  try {
+    const url = typeof req.query.url === 'string' ? req.query.url : undefined;
+    res.json(await modelService.available(url));
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/models/running', async (req, res, next) => {
   try {
     const url = typeof req.query.url === 'string' ? req.query.url : undefined;
@@ -70,6 +79,53 @@ router.get('/models/running', async (req, res, next) => {
 
 router.get('/models/catalog', (_req, res) => {
   res.json(modelService.catalog());
+});
+
+router.get('/models/local', async (_req, res, next) => {
+  try {
+    res.json(await modelService.local());
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/models/local/import', upload.single('model'), async (req, res, next) => {
+  try {
+    if (!req.file) throw new Error('Файл модели не передан.');
+    try {
+      res.json(await modelService.importLocal(req.file));
+    } finally {
+      await fs.unlink(req.file.path).catch(() => undefined);
+    }
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/models/local/:id/validate', async (req, res, next) => {
+  try {
+    res.json(await modelService.validateLocal(req.params.id));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/models/local/:id', async (req, res, next) => {
+  try {
+    await modelService.removeLocal(req.params.id);
+    res.json({ deleted: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/models/local/open-folder', async (_req, res, next) => {
+  try {
+    await modelService.openLocalFolder();
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.delete('/models/:model', async (req, res, next) => {
@@ -153,7 +209,7 @@ router.get('/files/roots', (_req, res) => {
 
 router.get('/files/tree', async (req, res, next) => {
   try {
-    const root = typeof req.query.root === 'string' ? req.query.root : '/Users/daniillukashin/OllamaTest';
+    const root = typeof req.query.root === 'string' ? req.query.root : env.projectRoot;
     const depth = typeof req.query.depth === 'string' ? Number(req.query.depth) : undefined;
     res.json(await fileSystemService.tree(root, depth));
   } catch (error) {
@@ -217,7 +273,7 @@ router.delete('/files/delete', async (req, res, next) => {
 
 router.get('/files/search', async (req, res, next) => {
   try {
-    const root = typeof req.query.root === 'string' ? req.query.root : '/Users/daniillukashin/OllamaTest';
+    const root = typeof req.query.root === 'string' ? req.query.root : env.projectRoot;
     const query = typeof req.query.query === 'string' ? req.query.query : '';
     res.json(await fileSystemService.searchFiles(root, query));
   } catch (error) {
@@ -227,7 +283,7 @@ router.get('/files/search', async (req, res, next) => {
 
 router.get('/files/search-text', async (req, res, next) => {
   try {
-    const root = typeof req.query.root === 'string' ? req.query.root : '/Users/daniillukashin/OllamaTest';
+    const root = typeof req.query.root === 'string' ? req.query.root : env.projectRoot;
     const query = typeof req.query.query === 'string' ? req.query.query : '';
     res.json(await fileSystemService.searchText(root, query));
   } catch (error) {
@@ -247,7 +303,7 @@ router.post('/files/open-finder', async (req, res, next) => {
 
 router.get('/project/summary', async (req, res, next) => {
   try {
-    const root = typeof req.query.root === 'string' ? req.query.root : '/Users/daniillukashin/OllamaTest';
+    const root = typeof req.query.root === 'string' ? req.query.root : env.projectRoot;
     res.json(await fileSystemService.projectSummary(root));
   } catch (error) {
     next(error);
@@ -266,7 +322,7 @@ router.post('/terminal/run', async (req, res, next) => {
 router.get('/terminal/stream', async (req, res, next) => {
   try {
     const command = typeof req.query.command === 'string' ? req.query.command : '';
-    const cwd = typeof req.query.cwd === 'string' ? req.query.cwd : '/Users/daniillukashin/OllamaTest';
+    const cwd = typeof req.query.cwd === 'string' ? req.query.cwd : env.projectRoot;
     await terminalService.stream(command, cwd, res);
   } catch (error) {
     next(error);

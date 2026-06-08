@@ -50,9 +50,9 @@ export function ChatPage(): React.ReactElement {
   const fileRefMap = useRef(new Map<string, File>());
   const objectUrlMap = useRef(new Map<string, string>());
 
-  const installed = useQuery({
-    queryKey: ['models', settings.ollamaUrl],
-    queryFn: () => modelApi.installed(settings.ollamaUrl)
+  const availableModels = useQuery({
+    queryKey: ['available-models', settings.ollamaUrl],
+    queryFn: () => modelApi.available(settings.ollamaUrl)
   });
   const health = useQuery({
     queryKey: ['health', settings.ollamaUrl],
@@ -60,7 +60,7 @@ export function ChatPage(): React.ReactElement {
     refetchInterval: 7000
   });
 
-  const modelOptions = useMemo(() => installed.data?.map((item) => ({ value: item.name, label: item.name })) ?? [], [installed.data]);
+  const modelOptions = useMemo(() => availableModels.data?.map((item) => ({ value: item.id, label: item.label })) ?? [], [availableModels.data]);
   const selectedModel = model || settings.startupModel || modelOptions[0]?.value;
   const readyAttachments = pendingAttachments.filter((attachment) => attachment.status === 'ready' && Boolean(attachment.serverId));
   const blockingAttachments = pendingAttachments.filter((attachment) => attachment.status === 'uploading' || attachment.status === 'processing');
@@ -77,7 +77,7 @@ export function ChatPage(): React.ReactElement {
 
   const send = async (options?: { prompt?: string; history?: ChatMessage[]; skipUserMessage?: boolean }) => {
     if (!selectedModel) {
-      notification.error({ message: 'Модель не выбрана', description: 'Установите или выберите локальную модель Ollama.' });
+      notification.error({ message: 'Модель не выбрана', description: 'Выберите Ollama-модель или импортированную локальную модель.' });
       return;
     }
 
@@ -269,18 +269,18 @@ export function ChatPage(): React.ReactElement {
       <header className="topbar glass">
         <div>
           <h1>Чат</h1>
-          <p>{health.data?.running ? 'Подключено к Ollama' : 'Ошибка подключения'}</p>
+          <p>{health.data?.running ? 'Подключено к Ollama' : 'Ollama недоступна · можно использовать локальную модель'}</p>
         </div>
         <Space wrap>
           <Select value={selectedModel} placeholder="Выберите модель" options={modelOptions} onChange={setModel} className="model-select" />
-          <Button icon={<SyncOutlined />} onClick={() => void installed.refetch()}>
+          <Button icon={<SyncOutlined />} onClick={() => void availableModels.refetch()}>
             Обновить список моделей
           </Button>
         </Space>
       </header>
 
       {!health.data?.running && (
-        <Alert className="connection-alert" type="warning" showIcon title="Ollama не запущена" description="Запустите сервер на странице моделей или откройте приложение Ollama на macOS." />
+        <Alert className="connection-alert" type="warning" showIcon title="Ollama не запущена" description="Приложение работает без Ollama. Импортируйте GGUF/MLX модель в разделе «Модели» или выберите уже импортированную локальную модель." />
       )}
 
       <VirtualizedMessages

@@ -1,15 +1,19 @@
 export function fileName(filePath: string): string {
-  return filePath.split('/').filter(Boolean).at(-1) ?? filePath;
+  return filePath.split(/[\\/]+/).filter(Boolean).at(-1) ?? filePath;
 }
 
 export function parentPath(filePath: string): string {
-  const parts = filePath.split('/').filter(Boolean);
+  const normalized = filePath.replace(/\\/g, '/');
+  const parts = normalized.split('/').filter(Boolean);
   parts.pop();
-  return `/${parts.join('/')}`;
+  if (!parts.length) return normalized.startsWith('/') ? '/' : '';
+  const prefix = normalized.startsWith('/') ? '/' : '';
+  return `${prefix}${parts.join('/')}`;
 }
 
 export function joinPath(base: string, name: string): string {
-  return `${base.replace(/\/$/, '')}/${name.replace(/^\//, '')}`;
+  const separator = base.includes('\\') ? '\\' : '/';
+  return `${base.replace(/[\\/]$/, '')}${separator}${name.replace(/^[\\/]/, '')}`;
 }
 
 export function languageFromPath(filePath: string): string {

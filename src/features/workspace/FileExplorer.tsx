@@ -12,9 +12,9 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Breadcrumb, Button, Dropdown, Input, Modal, Space, Tree, notification } from 'antd';
 import type { DataNode } from 'antd/es/tree';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fileApi, workspaceApi } from '../../services/api';
-import { joinPath, languageFromPath } from '../../shared/lib/files';
+import { fileName, joinPath, languageFromPath, parentPath } from '../../shared/lib/files';
 import { useWorkspaceStore } from '../../store/workspaceStore';
 import type { FileTreeNode } from '../../types/domain';
 
@@ -30,6 +30,7 @@ export function FileExplorer({ onRefreshRequested }: Props): React.ReactElement 
   const recentFiles = useWorkspaceStore((state) => state.recentFiles);
   const recentWorkspaces = useWorkspaceStore((state) => state.recentWorkspaces);
   const [query, setQuery] = useState('');
+  const initializedRootRef = useRef<string | null>(null);
   const roots = useQuery({ queryKey: ['fs-roots'], queryFn: fileApi.roots });
   const tree = useQuery({ queryKey: ['fs-tree', rootPath], queryFn: () => fileApi.tree(rootPath) });
   const search = useQuery({
@@ -39,7 +40,18 @@ export function FileExplorer({ onRefreshRequested }: Props): React.ReactElement 
   });
 
   const treeData = useMemo(() => (tree.data ? [toDataNode(tree.data)] : []), [tree.data]);
-  const breadcrumb = rootPath.split('/').filter(Boolean);
+  const visibleRoot = rootPath || roots.data?.[0] || '';
+  const normalizedVisibleRoot = visibleRoot.replace(/\\/g, '/');
+  const breadcrumb = normalizedVisibleRoot.split('/').filter(Boolean);
+  const breadcrumbPrefix = normalizedVisibleRoot.startsWith('/') ? '/' : '';
+
+  useEffect(() => {
+    const firstRoot = roots.data?.[0];
+    if (!rootPath && firstRoot && initializedRootRef.current !== firstRoot) {
+      initializedRootRef.current = firstRoot;
+      setRootPath(firstRoot);
+    }
+  }, [rootPath, roots.data?.[0], setRootPath]);
 
   const refresh = () => {
     void tree.refetch();
@@ -66,7 +78,7 @@ export function FileExplorer({ onRefreshRequested }: Props): React.ReactElement 
     const file = await fileApi.read(targetPath);
     openFile({
       path: file.path,
-      name: file.path.split('/').at(-1) ?? file.path,
+      name: fileName(file.path),
       language: languageFromPath(file.path),
       originalContent: file.content,
       content: file.content,
@@ -94,21 +106,21 @@ export function FileExplorer({ onRefreshRequested }: Props): React.ReactElement 
       key: 'new-file',
       icon: <FileAddOutlined />,
       label: 'Новый файл',
-      onClick: () => promptName('Новый файл', 'index.ts', (name) => fileApi.createFile(joinPath(isDirectory ? targetPath : targetPath.split('/').slice(0, -1).join('/'), name)))
+      onClick: () => promptName('Новый файл', 'index.ts', (name) => fileApi.createFile(joinPath(isDirectory ? targetPath : parentPath(targetPath), name)))
     },
     {
       key: 'new-folder',
       icon: <FolderAddOutlined />,
       label: 'Новая папка',
-      onClick: () => promptName('Новая папка', 'src', (name) => fileApi.createFolder(joinPath(isDirectory ? targetPath : targetPath.split('/').slice(0, -1).join('/'), name)))
+      onClick: () => promptName('Новая папка', 'src', (name) => fileApi.createFolder(joinPath(isDirectory ? targetPath : parentPath(targetPath), name)))
     },
     {
       key: 'rename',
       icon: <MoreOutlined />,
       label: 'Переименовать',
       onClick: () =>
-        promptName('Переименовать', targetPath.split('/').at(-1) ?? '', (name) =>
-          fileApi.rename(targetPath, joinPath(targetPath.split('/').slice(0, -1).join('/'), name))
+        promptName('Переименовать', fileName(targetPath), (name) =>
+          fileApi.rename(targetPath, joinPath(parentPath(targetPath), name))
         )
     },
     {
@@ -165,7 +177,7 @@ export function FileExplorer({ onRefreshRequested }: Props): React.ReactElement 
           ))}
         </div>
       </div>
-      <Breadcrumb className="breadcrumb" items={breadcrumb.map((part, index) => ({ title: part, onClick: () => setRootPath(`/${breadcrumb.slice(0, index + 1).join('/')}`) }))} />
+      <Breadcrumb className="breadcrumb" items={breadcrumb.map((part, index) => ({ title: part, onClick: () => setRootPath(`${breadcrumbPrefix}${breadcrumb.slice(0, index + 1).join('/')}`) }))} />
       <Input prefix={<SearchOutlined />} placeholder="Поиск файлов" value={query} onChange={(event) => setQuery(event.target.value)} />
 
       {query.trim().length > 1 ? (
@@ -186,8 +198,8 @@ export function FileExplorer({ onRefreshRequested }: Props): React.ReactElement 
           onDrop={async (info) => {
             const source = String(info.dragNode.key);
             const target = String(info.node.key);
-            const targetFolder = info.node.isLeaf ? target.split('/').slice(0, -1).join('/') : target;
-            await fileApi.rename(source, joinPath(targetFolder, source.split('/').at(-1) ?? 'file'));
+            const targetFolder = info.node.isLeaf ? parentPath(target) : target;
+            await fileApi.rename(source, joinPath(targetFolder, fileName(source) || 'file'));
             notification.success({ message: 'Файл перемещён' });
             refresh();
           }}
@@ -202,7 +214,7 @@ export function FileExplorer({ onRefreshRequested }: Props): React.ReactElement 
       <div className="recent-files">
         <strong>Недавние файлы</strong>
         {recentFiles.map((item) => (
-          <button key={item} onClick={() => void openPath(item, false)}>{item.split('/').at(-1)}</button>
+          <button key={item} onClick={() => void openPath(item, false)}>{fileName(item)}</button>
         ))}
       </div>
     </aside>

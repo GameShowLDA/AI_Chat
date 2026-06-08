@@ -2,6 +2,7 @@ import { CheckCircleFilled, ExclamationCircleFilled, LoadingOutlined, ReloadOutl
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Modal, Space, Spin, Tag, Typography, notification } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { createPullStream, serverApi, startupApi } from '../../services/api';
 import type { PreflightCheck } from '../../types/domain';
 
@@ -12,6 +13,7 @@ interface StartupGateProps {
 const PROMPT_STORAGE_KEY = 'ollama-studio-startup-prompts';
 
 export function StartupGate({ children }: StartupGateProps): React.ReactElement {
+  const navigate = useNavigate();
   const diagnosticsQuery = useQuery({
     queryKey: ['startup-diagnostics'],
     queryFn: () => startupApi.diagnostics(),
@@ -24,7 +26,7 @@ export function StartupGate({ children }: StartupGateProps): React.ReactElement 
   const promptedRef = useRef<Set<string>>(new Set(readPromptedKeys()));
   const reloadDiagnostics = useCallback(async () => {
     await diagnosticsQuery.refetch();
-  }, [diagnosticsQuery]);
+  }, [diagnosticsQuery.refetch]);
   const installDependency = useCallback(
     async (dependency: 'node' | 'git' | 'python' | 'ollama', label: string): Promise<void> => {
       setInstalling(dependency);
@@ -63,6 +65,7 @@ export function StartupGate({ children }: StartupGateProps): React.ReactElement 
     if (!diagnostics) return;
 
     for (const check of diagnostics.checks) {
+      if (check.key === 'ollama') continue;
       if ((check.status === 'missing' || check.status === 'broken') && check.installable && check.installCommand && !promptedRef.current.has(check.key)) {
         promptedRef.current.add(check.key);
         persistPromptedKeys(promptedRef.current);
@@ -148,6 +151,29 @@ export function StartupGate({ children }: StartupGateProps): React.ReactElement 
             <Space>
               <Button icon={<ReloadOutlined />} onClick={() => void reloadDiagnostics()}>
                 Повторить проверку
+              </Button>
+            </Space>
+          </Space>
+        </Card>
+      )}
+
+      {diagnostics && !diagnostics.ollamaInstalled && (
+        <Card className="startup-card startup-card-warning">
+          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <div>
+              <Typography.Title level={4} style={{ marginBottom: 4 }}>
+                Ollama не найден
+              </Typography.Title>
+              <Typography.Text type="secondary">
+                Приложение продолжает работать. Можно установить Ollama или использовать импортированную локальную GGUF/MLX модель.
+              </Typography.Text>
+            </div>
+            <Space wrap>
+              <Button type="primary" onClick={() => window.open('https://ollama.com/download', '_blank', 'noreferrer')}>
+                Установить Ollama
+              </Button>
+              <Button onClick={() => navigate('/models')}>
+                Использовать локальную модель
               </Button>
             </Space>
           </Space>

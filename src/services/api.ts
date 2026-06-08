@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  AvailableModel,
   CatalogModel,
   ChatAttachment,
   ChatMessage,
@@ -7,6 +8,7 @@ import type {
   FileTreeNode,
   HealthResponse,
   DocumentUploadResponse,
+  LocalModelRecord,
   OllamaModel,
   ProjectSummary,
   StartupDiagnostics,
@@ -25,6 +27,10 @@ export const healthApi = {
 };
 
 export const modelApi = {
+  async available(url: string): Promise<AvailableModel[]> {
+    const { data } = await http.get<AvailableModel[]>('/models/available', { params: { url } });
+    return data;
+  },
   async installed(url: string): Promise<OllamaModel[]> {
     const { data } = await http.get<OllamaModel[]>('/models/installed', { params: { url } });
     return data;
@@ -39,6 +45,44 @@ export const modelApi = {
   },
   async remove(model: string): Promise<void> {
     await http.delete(`/models/${encodeURIComponent(model)}`);
+  },
+  async local(): Promise<LocalModelRecord[]> {
+    const { data } = await http.get<LocalModelRecord[]>('/models/local');
+    return data;
+  },
+  async importLocal(file: File, onProgress: (state: { loaded: number; total: number; percent: number; bytesPerSecond?: number; etaSeconds?: number }) => void): Promise<LocalModelRecord> {
+    const formData = new FormData();
+    formData.append('model', file);
+    const startedAt = Date.now();
+    const { data } = await http.post<LocalModelRecord>('/models/local/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 0,
+      onUploadProgress: (event) => {
+        const total = event.total ?? file.size;
+        const loaded = event.loaded;
+        const elapsedSeconds = Math.max(0.001, (Date.now() - startedAt) / 1000);
+        const bytesPerSecond = loaded / elapsedSeconds;
+        const remaining = Math.max(0, total - loaded);
+        onProgress({
+          loaded,
+          total,
+          percent: total ? Math.round((loaded / total) * 100) : 0,
+          bytesPerSecond,
+          etaSeconds: bytesPerSecond > 0 ? remaining / bytesPerSecond : undefined
+        });
+      }
+    });
+    return data;
+  },
+  async validateLocal(id: string): Promise<LocalModelRecord> {
+    const { data } = await http.post<LocalModelRecord>(`/models/local/${encodeURIComponent(id)}/validate`);
+    return data;
+  },
+  async removeLocal(id: string): Promise<void> {
+    await http.delete(`/models/local/${encodeURIComponent(id)}`);
+  },
+  async openLocalFolder(): Promise<void> {
+    await http.post('/models/local/open-folder');
   }
 };
 

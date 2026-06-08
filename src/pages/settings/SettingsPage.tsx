@@ -1,5 +1,6 @@
 import Editor from '@monaco-editor/react';
 import { Button, Card, Form, Input, InputNumber, Select, Slider, Switch, notification } from 'antd';
+import { LocalModelsPanel } from '../../features/models/LocalModelsPanel';
 import { useSettingsStore } from '../../store/settingsStore';
 import type { AppSettings } from '../../types/domain';
 
@@ -36,6 +37,10 @@ export function SettingsPage(): React.ReactElement {
           <label>Контекст<InputNumber min={1024} max={131072} step={1024} value={settings.contextSize} onChange={(value) => update({ contextSize: Number(value ?? 8192) })} /></label>
           <label>Максимальное количество токенов<InputNumber min={128} max={32768} step={128} value={settings.maxTokens} onChange={(value) => update({ maxTokens: Number(value ?? 2048) })} /></label>
         </div>
+      </Card>
+
+      <Card title="Локальные модели">
+        <LocalModelsPanel />
       </Card>
 
       <Card title="Системный промпт">

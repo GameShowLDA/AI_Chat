@@ -108,6 +108,41 @@ export interface RunningModel extends OllamaModel {
   size_vram: number;
 }
 
+export type ModelRuntime = 'ollama' | 'local';
+export type LocalModelKind = 'gguf' | 'mlx';
+
+export interface LocalModelMetadata {
+  architecture?: string;
+  quantization?: string;
+  context?: number;
+  parameterSize?: string;
+  format: LocalModelKind;
+}
+
+export interface LocalModelRecord {
+  id: string;
+  runtime: 'local';
+  name: string;
+  fileName: string;
+  path: string;
+  size: number;
+  importedAt: string;
+  kind: LocalModelKind;
+  status: 'ready' | 'invalid';
+  metadata: LocalModelMetadata;
+  error?: string;
+}
+
+export interface AvailableModel {
+  id: string;
+  runtime: ModelRuntime;
+  label: string;
+  name: string;
+  size?: number;
+  details?: OllamaModel['details'];
+  local?: LocalModelRecord;
+}
+
 export interface CatalogModel {
   id: string;
   title: string;
@@ -215,6 +250,7 @@ export interface StartupDiagnostics {
   ollamaUrl: string;
   requiredModels: PreflightModelCheck[];
   brewAvailable: boolean;
+  localModels: LocalModelRecord[];
 }
 
 export interface StartupInstallRequest {

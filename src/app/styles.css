@@ -528,6 +528,38 @@ button {
   font-weight: 750;
 }
 
+.local-model-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.local-model-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.local-import-progress {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.local-import-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgba(220, 226, 235, 0.68);
+  font-size: 12px;
+}
+
+.model-error {
+  margin-top: 6px;
+  color: #ff8a8a;
+  font-size: 12px;
+}
+
 .download-state {
   margin-top: auto;
 }

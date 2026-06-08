@@ -7,8 +7,20 @@
 Автоматический запуск с проверкой зависимостей:
 
 ```bash
-cd /Users/daniillukashin/OllamaTest
+cd path/to/OllamaStudio
 ./run
+```
+
+Windows:
+
+```powershell
+.\run.ps1
+```
+
+или:
+
+```cmd
+run.cmd
 ```
 
 Скрипт проверит Node.js, npm, Ollama, установит npm-зависимости при необходимости, запустит Ollama, поднимет frontend/backend и откроет браузер.
@@ -16,7 +28,6 @@ cd /Users/daniillukashin/OllamaTest
 Ручной запуск:
 
 ```bash
-cd /Users/daniillukashin/OllamaTest
 npm install
 npm run dev
 ```
@@ -53,8 +64,7 @@ Backend не принимает произвольные shell-команды. �
 - `ollama ps`
 - `ollama pull <model>`
 - `ollama rm <model>`
-- `open -a Ollama`
 - `ollama serve`
 - health-check через HTTP-запрос к локальному Ollama API
 
-Остановка macOS-приложения Ollama выполняется фиксированной командой `osascript -e 'quit app "Ollama"'`.
+Запуск Ollama выполняется платформенно: macOS открывает приложение Ollama, Windows и Linux используют `ollama serve`.

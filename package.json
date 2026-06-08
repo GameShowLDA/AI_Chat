@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "run": "bash ./run",
+    "run": "node ./scripts/run.mjs",
+    "start": "node ./scripts/run.mjs",
     "dev": "concurrently -k -n SERVER,WEB -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
     "dev:web": "vite --host 127.0.0.1 --port 5173",
     "dev:server": "tsx watch server/index.ts",

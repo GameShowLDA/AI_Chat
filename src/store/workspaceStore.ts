@@ -19,23 +19,29 @@ interface WorkspaceStore {
   setTerminalCwd: (cwd: string) => void;
 }
 
-const defaultRoot = '/Users/daniillukashin/OllamaTest';
+const defaultRoot = '';
 
 export const useWorkspaceStore = create<WorkspaceStore>()(
   persist(
     (set) => ({
       rootPath: defaultRoot,
-      recentWorkspaces: [defaultRoot],
+      recentWorkspaces: [],
       openFiles: [],
       activeFilePath: undefined,
       recentFiles: [],
       terminalCwd: defaultRoot,
       setRootPath: (rootPath) =>
-        set((state) => ({
-          rootPath,
-          terminalCwd: rootPath,
-          recentWorkspaces: [rootPath, ...state.recentWorkspaces.filter((item) => item !== rootPath)].slice(0, 10)
-        })),
+        set((state) => {
+          if (state.rootPath === rootPath && state.terminalCwd === rootPath) {
+            return state;
+          }
+
+          return {
+            rootPath,
+            terminalCwd: rootPath,
+            recentWorkspaces: rootPath ? [rootPath, ...state.recentWorkspaces.filter((item) => item !== rootPath)].slice(0, 10) : state.recentWorkspaces
+          };
+        }),
       addRecentWorkspace: (rootPath) =>
         set((state) => ({
           recentWorkspaces: [rootPath, ...state.recentWorkspaces.filter((item) => item !== rootPath)].slice(0, 10)

@@ -2,9 +2,10 @@ import { CloudDownloadOutlined, DeleteOutlined, PlayCircleOutlined, PoweroffOutl
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Progress, Skeleton, Space, Tag, notification } from 'antd';
 import { useState } from 'react';
+import { LocalModelsPanel } from '../../features/models/LocalModelsPanel';
 import { createPullStream, healthApi, modelApi, serverApi } from '../../services/api';
-import { useSettingsStore } from '../../store/settingsStore';
 import { formatBytes } from '../../shared/lib/format';
+import { useSettingsStore } from '../../store/settingsStore';
 
 export function ModelsPage(): React.ReactElement {
   const settings = useSettingsStore((state) => state.settings);
@@ -13,11 +14,13 @@ export function ModelsPage(): React.ReactElement {
   const installed = useQuery({ queryKey: ['installed-models', settings.ollamaUrl], queryFn: () => modelApi.installed(settings.ollamaUrl) });
   const running = useQuery({ queryKey: ['running-models', settings.ollamaUrl], queryFn: () => modelApi.running(settings.ollamaUrl) });
   const catalog = useQuery({ queryKey: ['catalog-models'], queryFn: modelApi.catalog });
+
   const refresh = () => {
     void health.refetch();
     void installed.refetch();
     void running.refetch();
   };
+
   const remove = useMutation({
     mutationFn: modelApi.remove,
     onSuccess: () => {
@@ -45,7 +48,7 @@ export function ModelsPage(): React.ReactElement {
       <header className="topbar glass">
         <div>
           <h1>Модели</h1>
-          <p>{health.data?.installed ? (health.data.running ? 'Ollama запущена' : 'Ollama не запущена') : 'Ollama не установлена'}</p>
+          <p>{health.data?.installed ? (health.data.running ? 'Ollama запущена' : 'Ollama не запущена') : 'Ollama не найден · доступен локальный режим'}</p>
         </div>
         <Space wrap>
           <Button icon={<PlayCircleOutlined />} onClick={() => serverApi.start().then(refresh)}>Запустить сервер</Button>
@@ -55,11 +58,15 @@ export function ModelsPage(): React.ReactElement {
       </header>
 
       {health.data && !health.data.installed && (
-        <Alert type="warning" showIcon title="Ollama не установлена" description="Установите Ollama с официального сайта, затем нажмите «Обновить список моделей»." />
+        <Alert type="warning" showIcon title="Ollama не найден" description="Можно установить Ollama или импортировать локальную GGUF/MLX модель ниже. Приложение продолжает работать без Ollama." />
       )}
 
+      <Card title="Локальные модели">
+        <LocalModelsPanel />
+      </Card>
+
       <div className="grid two">
-        <Card title="Установленные модели" extra={<Button onClick={refresh}>Обновить список моделей</Button>}>
+        <Card title="Ollama модели" extra={<Button onClick={refresh}>Обновить список моделей</Button>}>
           {installed.isLoading ? <Skeleton active /> : installed.data?.length ? (
             <div className="model-list">
               {installed.data.map((model) => (
@@ -74,10 +81,10 @@ export function ModelsPage(): React.ReactElement {
                 </div>
               ))}
             </div>
-          ) : <Alert type="info" title="Установленные модели не найдены" description="Скачайте модель из каталога ниже." />}
+          ) : <Alert type="info" title="Ollama модели не найдены" description="Если Ollama не установлен, используйте локальные модели." />}
         </Card>
 
-        <Card title="Запущенные модели">
+        <Card title="Запущенные Ollama модели">
           {running.isLoading ? <Skeleton active /> : running.data?.length ? (
             <div className="model-list">
               {running.data.map((model) => (
@@ -90,11 +97,11 @@ export function ModelsPage(): React.ReactElement {
                 </div>
               ))}
             </div>
-          ) : <Alert type="info" title="Сейчас нет запущенных моделей" />}
+          ) : <Alert type="info" title="Сейчас нет запущенных Ollama моделей" />}
         </Card>
       </div>
 
-      <Card title="Доступные модели">
+      <Card title="Каталог Ollama">
         <div className="catalog-grid">
           {catalog.data?.map((model) => {
             const download = downloads[model.id];

@@ -16,6 +16,8 @@ interface CommandSpec {
   args: string[];
 }
 
+const isWindows = process.platform === 'win32';
+
 export class CommandService {
   private downloads = new Map<string, ChildProcessWithoutNullStreams>();
   private serveProcess: ChildProcessWithoutNullStreams | null = null;
@@ -59,6 +61,9 @@ export class CommandService {
   }
 
   async startServer(): Promise<CommandResult> {
+    if (process.platform !== 'darwin') {
+      return this.serveFallback();
+    }
     const result = await this.run('ollama-start-app');
     await delay(900);
     return result;
@@ -69,6 +74,9 @@ export class CommandService {
       return { status: 'running', stdout: 'ollama serve уже запущен из Ollama Studio', stderr: '', code: 0 };
     }
     this.serveProcess = spawn('ollama', ['serve'], { shell: false });
+    this.serveProcess.on('error', () => {
+      this.serveProcess = null;
+    });
     this.serveProcess.on('close', () => {
       this.serveProcess = null;
     });
@@ -104,7 +112,9 @@ export class CommandService {
       case 'ollama-serve':
         return { command: 'ollama', args: ['serve'] };
       case 'ollama-stop-app':
-        return { command: 'osascript', args: ['-e', 'quit app "Ollama"'] };
+        if (process.platform === 'darwin') return { command: 'osascript', args: ['-e', 'quit app "Ollama"'] };
+        if (isWindows) return { command: 'taskkill', args: ['/IM', 'ollama.exe', '/F'] };
+        return { command: 'pkill', args: ['-f', 'ollama serve'] };
     }
   }
 

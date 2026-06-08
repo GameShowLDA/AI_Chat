@@ -11,7 +11,7 @@ interface TerminalStore {
   toggleCollapsed: () => void;
 }
 
-const defaultCwd = '/Users/daniillukashin/OllamaTest';
+const defaultCwd = '';
 
 export const useTerminalStore = create<TerminalStore>()(
   persist(
